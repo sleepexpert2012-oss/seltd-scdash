@@ -237,9 +237,13 @@ export default function Stock({ filters, setFilters }) {
           <div key={w.code} className={w.type === 'Kho bán hàng' ? '' : 'luu-tru'}>
             <span>{w.name}</span>
             <strong>{trieu(d.whValue[w.code] || 0)}<em>triệu</em></strong>
+            {/* Chú thích theo ĐÚNG kho: trước đây mọi kho không bán được đều bị gán
+                chữ "hàng lỗi/trưng bày", nên kho ký gửi cũng bị ghi nhầm như vậy. */}
             <small>
               {num(d.whTotals[w.code] || 0)} unit
-              {w.type === 'Kho bán hàng' ? '' : ' · hàng lỗi/trưng bày, không tính vào tồn khả dụng'}
+              {w.type === 'Kho bán hàng' ? ''
+                : /ký gửi/i.test(w.name) ? ' · hàng gửi tại khách, chưa bán — không tính vào tồn khả dụng'
+                  : ' · hàng lỗi/trưng bày — không tính vào tồn khả dụng'}
             </small>
           </div>
         ))}
