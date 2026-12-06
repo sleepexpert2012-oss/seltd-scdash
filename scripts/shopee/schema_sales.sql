@@ -18,6 +18,14 @@ alter table public.ar_customer add column if not exists active    boolean not nu
 alter table public.ar_delivery add column if not exists don        text;   -- thuộc đơn hàng
 alter table public.ar_delivery add column if not exists invoice_no text;   -- số hóa đơn GTGT
 alter table public.ar_delivery add column if not exists qty        integer;
+-- Kho xuất hàng và cờ trừ tồn (bổ sung 06/12/2026)
+--   wh      = mã kho hàng rời đi (WH001..WH006 theo file kiểm kho, KHÁC mã kho Shopee)
+--   tru_ton = phiếu này có trừ vào tồn khả dụng hay không.
+--             NULL = chưa khai → app rơi về luật cũ: trừ nếu ngày giao > mốc kiểm kho.
+--             Để NULL cho mọi phiếu cũ, không backfill: ghi đè bằng tay nghĩa là
+--             người dùng CỐ Ý khác luật ngày, nên phải phân biệt được với "chưa khai".
+alter table public.ar_delivery add column if not exists wh         text;
+alter table public.ar_delivery add column if not exists tru_ton    boolean;
 
 alter table public.ar_payment  add column if not exists method  text;      -- Chuyển khoản / Tiền mặt
 alter table public.ar_payment  add column if not exists doc_no  text;      -- số chứng từ
@@ -144,10 +152,12 @@ begin
     tong := tong + (it->>'amount')::bigint;
     sl := sl + (it->>'qty')::numeric;
   end loop;
-  insert into public.ar_delivery (pxk, cust, d, amount, note, don, invoice_no, qty)
-  values (v_pxk, p->>'cust', (p->>'d')::date, tong, p->>'note', p->>'don', p->>'invoice_no', sl::integer)
+  insert into public.ar_delivery (pxk, cust, d, amount, note, don, invoice_no, qty, wh, tru_ton)
+  values (v_pxk, p->>'cust', (p->>'d')::date, tong, p->>'note', p->>'don', p->>'invoice_no', sl::integer,
+          nullif(p->>'wh',''), (p->>'tru_ton')::boolean)
   on conflict (pxk) do update set cust = excluded.cust, d = excluded.d, amount = excluded.amount,
-       note = excluded.note, don = excluded.don, invoice_no = excluded.invoice_no, qty = excluded.qty;
+       note = excluded.note, don = excluded.don, invoice_no = excluded.invoice_no, qty = excluded.qty,
+       wh = excluded.wh, tru_ton = excluded.tru_ton;
   insert into public.stock_log (actor, action, n, payload)
   values (actor, 'delivery', jsonb_array_length(lines), p);
   return v_pxk;

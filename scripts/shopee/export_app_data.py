@@ -59,7 +59,7 @@ def main():
         # Công nợ PHẢI THU từ đại lý: phiếu xuất đã giao + đã thu + kế hoạch giao tiếp.
         ar_c = rd(cur, "select code, name, term_days, vat_rate::float vat_rate, mst, addr, "
                        "phone, email, note, active from public.ar_customer order by code")
-        ar_d = rd(cur, "select pxk, cust, d::text, amount::bigint, don, invoice_no, qty::float qty, note from public.ar_delivery order by d, pxk")
+        ar_d = rd(cur, "select pxk, cust, d::text, amount::bigint, don, invoice_no, qty::float qty, note, wh, tru_ton from public.ar_delivery order by d, pxk")
         ar_p = rd(cur, "select id, cust, d::text, amount::bigint, method, doc_no, note from public.ar_payment order by d, id")
         ar_pl = rd(cur, "select id, cust, d_from::text, d_to::text, amount::bigint from public.ar_plan order by d_from")
         ar_m = rd(cur, "select as_of::text, updated_at::text, updated_by from public.ar_meta where id = 1")

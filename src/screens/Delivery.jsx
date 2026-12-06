@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import arFile from '../data/receivable.json'
-import { SKU_MAP, BASE_AS_OF } from '../lib/metrics'
+import { SKU_MAP, BASE_AS_OF, WAREHOUSES, SELL_WH, pxkTruTon } from '../lib/metrics'
 import { num } from '../lib/format'
 import { Money, SkuPick, vnd, today, tenNgan } from '../lib/formbits'
 import { fetchSales, saveDelivery, delDelivery, deviceName } from '../lib/cloud'
@@ -51,7 +51,7 @@ export default function Delivery() {
     finally { setBusy(false) }
   }
 
-  const sauMoc = (db.deliveries || []).filter(p => BASE_AS_OF && p.d > BASE_AS_OF)
+  const sauMoc = (db.deliveries || []).filter(pxkTruTon)
   const slTru = sauMoc.reduce((a, p) => a + (p.qty || 0), 0)
 
   return (
@@ -66,7 +66,7 @@ export default function Delivery() {
         </div>
         <div className="sl-stamp">
           <span>Mốc kiểm kho</span><b>{BASE_AS_OF || '—'}</b>
-          <i>{sauMoc.length} phiếu sau mốc · đang trừ {num(slTru)} sp</i>
+          <i>{sauMoc.length} phiếu đang trừ tồn · {num(slTru)} sp</i>
         </div>
       </div>
 
@@ -92,13 +92,23 @@ export default function Delivery() {
 }
 
 /* ================= PHIẾU XUẤT KHO ================= */
+const whName = Object.fromEntries(WAREHOUSES.map(w => [w.code, w.name]))
+
 function PxkTab({ db, linesOf, custName, vatOf, form, setForm, busy, onSave, onDel }) {
+  /* Kho mặc định: kho bán hàng đầu tiên. Trừ tồn mặc định: theo luật ngày cũ,
+     để người lập phiếu bình thường không phải nghĩ, chỉ bỏ tick khi thật sự
+     không muốn trừ (hàng mượn, hàng trưng bày, xuất nội bộ...). */
+  const khoMacDinh = (WAREHOUSES.find(w => w.sell) || WAREHOUSES[0])?.code || ''
   const moi = () => setForm({
     pxk: '', cust: db.customers[0]?.code || '', d: today(), don: '', invoice_no: '', note: '',
+    wh: khoMacDinh, tru_ton: pxkTruTon({ d: today() }),
     lines: [{ sku: '', qty: 1, price: 0, amount: 0, note: '' }],
   })
   const sua = p => setForm({
     ...p, don: p.don || '', invoice_no: p.invoice_no || '', note: p.note || '',
+    /* Phiếu cũ chưa khai: hiện đúng cái nó ĐANG làm, sửa xong thì thành khai rõ.
+       Không đổi hành vi, chỉ biến ngầm định thành tường minh. */
+    wh: p.wh || '', tru_ton: pxkTruTon(p),
     lines: (linesOf[p.pxk] || []).map(l => ({ ...l })),
   })
 
@@ -107,6 +117,7 @@ function PxkTab({ db, linesOf, custName, vatOf, form, setForm, busy, onSave, onD
       'Phieu xuat': db.deliveries.map(p => ({
         'Số phiếu': p.pxk, 'Ngày giao': p.d, 'Khách': custName[p.cust] || p.cust,
         'Thuộc đơn': p.don || '', 'Số HĐ GTGT': p.invoice_no || '',
+        'Kho xuất': whName[p.wh] || p.wh || '', 'Trừ tồn': pxkTruTon(p) ? 'có' : 'không',
         'SL': p.qty || 0, 'Chưa VAT': p.amount,
         'VAT': Math.round(p.amount * (vatOf[p.cust] ?? 0.08)),
         'Phải thanh toán': p.amount + Math.round(p.amount * (vatOf[p.cust] ?? 0.08)),
@@ -139,12 +150,13 @@ function PxkTab({ db, linesOf, custName, vatOf, form, setForm, busy, onSave, onD
           <thead>
             <tr><th>Số phiếu</th><th>Ngày</th><th>Khách</th><th>Đơn</th><th>Số HĐ</th>
               <th className="num">SL</th><th className="num">Chưa VAT</th>
-              <th className="num">Phải thu</th><th>Trừ tồn</th><th /></tr>
+              <th className="num">Phải thu</th><th>Kho xuất</th><th>Trừ tồn</th><th /></tr>
           </thead>
           <tbody>
             {db.deliveries.map(p => {
               const vat = Math.round(p.amount * (vatOf[p.cust] ?? 0.08))
-              const truTon = BASE_AS_OF && p.d > BASE_AS_OF
+              const truTon = pxkTruTon(p)
+              const khai = p.tru_ton === true || p.tru_ton === false
               return (
                 <tr key={p.pxk}>
                   <td><b>{p.pxk}</b>{p.note && <small>{p.note}</small>}</td>
@@ -155,9 +167,14 @@ function PxkTab({ db, linesOf, custName, vatOf, form, setForm, busy, onSave, onD
                   <td className="num">{num(p.qty || 0)}</td>
                   <td className="num">{p.amount ? vnd(p.amount) : <span className="dim">0</span>}</td>
                   <td className="num b">{p.amount ? vnd(p.amount + vat) : <span className="dim">0</span>}</td>
+                  <td className="sm" title={whName[p.wh] || ''}>
+                    {p.wh ? <>{p.wh}{!SELL_WH.has(p.wh) && <small>kho lưu trữ</small>}</>
+                      : <span className="dim">—</span>}
+                  </td>
                   <td className="sm">
                     {truTon ? <span className="sl-tag on">có</span>
-                      : <span className="sl-tag off" title="Giao trước mốc kiểm kho">không</span>}
+                      : <span className="sl-tag off">không</span>}
+                    {!khai && <small title="Chưa khai trên phiếu — đang suy từ ngày giao so với mốc kiểm kho">theo ngày</small>}
                   </td>
                   <td className="sl-row-act">
                     <button onClick={() => sua(p)}>Sửa</button>
@@ -168,7 +185,7 @@ function PxkTab({ db, linesOf, custName, vatOf, form, setForm, busy, onSave, onD
               )
             })}
             {!db.deliveries.length && (
-              <tr><td colSpan={10} className="sl-empty">Chưa có phiếu xuất nào.</td></tr>
+              <tr><td colSpan={11} className="sl-empty">Chưa có phiếu xuất nào.</td></tr>
             )}
           </tbody>
         </table>
@@ -201,8 +218,14 @@ function PxkForm({ db, form, setForm, busy, onSave }) {
     !form.cust && 'khách hàng',
     !form.d && 'ngày giao',
     !form.lines.some(l => l.sku) && 'ít nhất một sản phẩm (phải chọn trong danh sách gợi ý)',
+    /* Phiếu có trừ tồn mà không biết xuất từ kho nào thì không biết trừ vào rổ
+       nào — kho bán được hay kho lưu trữ. Bắt chọn. */
+    form.tru_ton && !form.wh && 'kho xuất hàng',
   ].filter(Boolean)
   const hopLe = thieu.length === 0
+  const theoNgay = pxkTruTon({ d: form.d })
+  const lechNgay = !!form.tru_ton !== theoNgay
+  const khoLuu = !!form.wh && !SELL_WH.has(form.wh)
 
   return (
     <section className="m2-panel">
@@ -215,6 +238,7 @@ function PxkForm({ db, form, setForm, busy, onSave }) {
             onClick={() => onSave({
               pxk: form.pxk.trim(), cust: form.cust, d: form.d,
               don: form.don || null, invoice_no: form.invoice_no || null, note: form.note || null,
+              wh: form.wh || null, tru_ton: !!form.tru_ton,
             }, form.lines.filter(l => l.sku).map(l => ({
               sku: l.sku, qty: +l.qty || 0, price: +l.price || 0,
               amount: +l.amount || 0, note: l.note || null,
@@ -235,6 +259,15 @@ function PxkForm({ db, form, setForm, busy, onSave }) {
           <select className="sl-in" value={form.cust} onChange={e => set('cust', e.target.value)}>
             {db.customers.map(c => <option key={c.code} value={c.code}>{c.code} — {tenNgan(c.name, c.code)}</option>)}
           </select></label>
+        <label>Kho xuất hàng
+          <select className="sl-in" value={form.wh || ''} onChange={e => set('wh', e.target.value)}>
+            <option value="">— chưa rõ —</option>
+            {WAREHOUSES.map(w => (
+              <option key={w.code} value={w.code}>
+                {w.code} — {w.name}{w.sell ? '' : ' (kho lưu trữ)'}
+              </option>
+            ))}
+          </select></label>
         <label>Thuộc đơn hàng
           <select className="sl-in" value={form.don} onChange={e => set('don', e.target.value)}>
             <option value="">— không gắn đơn —</option>
@@ -246,6 +279,21 @@ function PxkForm({ db, form, setForm, busy, onSave }) {
         <label className="wide">Ghi chú
           <input className="sl-in" value={form.note} onChange={e => set('note', e.target.value)} /></label>
       </div>
+
+      <label className="sl-tru">
+        <input type="checkbox" checked={!!form.tru_ton}
+          onChange={e => set('tru_ton', e.target.checked)} />
+        <span>
+          <b>Phiếu này trừ vào tồn kho</b>
+          {(khoLuu && form.tru_ton)
+            ? <i>Kho {form.wh} là kho lưu trữ — sẽ trừ vào phần hàng trưng bày / ký gửi, không trừ vào tồn bán được.</i>
+            : <i>Bỏ tick khi hàng không thực sự rời kho bán: hàng mượn, chuyển kho nội bộ,
+                hoặc phiếu lập lại cho đợt giao đã trừ rồi.</i>}
+          {lechNgay && (
+            <em>Khác với luật theo ngày: phiếu ngày {form.d} {theoNgay ? 'bình thường có trừ' : 'bình thường không trừ'} (mốc kiểm kho {BASE_AS_OF}).</em>
+          )}
+        </span>
+      </label>
 
       <div className="m2-tablewrap">
         <table className="sl-tb">

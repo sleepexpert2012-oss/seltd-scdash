@@ -197,3 +197,14 @@ select.sl-in { padding-right: 4px; }
 .sl-canh-bao { display: block; margin-top: 2px; font-style: normal; font-size: 9.5px; color: var(--bad); line-height: 1.3; }
 .sl-canh-bao.giu { color: var(--amber); }
 .sl-drop button.on { background: #EEF0FA; }
+
+/* Ô bật/tắt trừ tồn trên phiếu xuất — để rời khỏi lưới sl-form cho dễ thấy,
+   vì nó quyết định con số tồn kho chứ không phải một trường khai báo thường. */
+.sl-tru { display: flex; gap: 9px; align-items: flex-start; margin: 0;
+  padding: 10px 12px; border-top: 1px solid var(--line); background: #FAFBFD; }
+.sl-tru input { margin-top: 2px; width: 15px; height: 15px; accent-color: var(--brand); flex: 0 0 auto; }
+.sl-tru span { display: block; font-size: 11px; line-height: 1.45; }
+.sl-tru b { display: block; font-size: 11.5px; color: var(--ink); font-weight: 650; }
+.sl-tru i { display: block; font-style: normal; color: var(--ink-2); }
+.sl-tru em { display: block; font-style: normal; margin-top: 3px; color: var(--amber); font-weight: 600; }
+.sl-tb td small { display: block; font-size: 9px; color: var(--ink-3); line-height: 1.25; }

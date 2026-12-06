@@ -175,7 +175,7 @@ export async function fetchSales() {
   const [customers, deliveries, deliveryLines, payments, orders, orderLines, suppliersExtra] =
     await Promise.all([
       req('/ar_customer?select=code,name,term_days,vat_rate,mst,addr,phone,email,note,active&order=code'),
-      req('/ar_delivery?select=pxk,cust,d,amount,note,don,invoice_no,qty&order=d'),
+      req('/ar_delivery?select=pxk,cust,d,amount,note,don,invoice_no,qty,wh,tru_ton&order=d'),
       req('/ar_delivery_line?select=pxk,sku,qty,price,amount,note&order=pxk,id'),
       req('/ar_payment?select=id,cust,d,amount,method,doc_no,note&order=d,id'),
       req('/ar_order?select=code,cust,d,note,status&order=d'),

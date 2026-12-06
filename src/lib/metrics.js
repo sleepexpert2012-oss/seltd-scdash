@@ -398,16 +398,39 @@ export const STOCK_RAW_BY_SKU = (() => {
    dòng hàng phiếu xuất thay vì bắt người dùng khai lại ở bảng "bán ngoài sàn":
    khai hai nơi thì sớm muộn hai nơi lệch nhau. Chỉ tính phiếu SAU mốc kiểm kho
    — hàng giao trước đó đã không còn trong số kiểm rồi. */
-export const PXK_AFTER_BASE = (() => {
-  const out = {}
-  if (!BASE_AS_OF) return out
-  const sau = new Set((ar.deliveries || []).filter(p => p.d > BASE_AS_OF).map(p => p.pxk))
+/* Phiếu có trừ tồn hay không:
+   · `tru_ton` đã khai (true/false) → theo đúng cái người dùng chọn.
+   · chưa khai (null/undefined)     → luật cũ theo ngày: trừ nếu giao sau mốc kiểm kho.
+   Giữ hai trường hợp tách bạch để phiếu cũ không đổi cách tính, còn phiếu mới
+   thì người lập phiếu tự quyết (hàng mượn, hàng trưng bày, xuất nội bộ... không trừ). */
+export const pxkTruTon = p =>
+  (p.tru_ton === true || p.tru_ton === false)
+    ? p.tru_ton
+    : !!(BASE_AS_OF && p.d > BASE_AS_OF)
+
+/* Tách theo KHO XUẤT. Tồn đầu kỳ chia hai rổ: kho bán được (`total`) và kho
+   lưu trữ (`store`, gồm WH004 trưng bày/hàng lỗi và WH006 ký gửi KNTH).
+   Phiếu xuất từ kho lưu trữ mà trừ vào rổ bán được là sai — hàng đó chưa từng
+   nằm trong tồn khả dụng. Nên trừ đúng rổ theo mã kho trên phiếu.
+   Phiếu chưa khai kho (phiếu cũ) mặc định về rổ bán được, giữ nguyên cách tính cũ. */
+const pxkTheoKho = (() => {
+  const ban = {}, luu = {}
+  if (!BASE_AS_OF) return { ban, luu }
+  const kho = {}
+  for (const p of ar.deliveries || []) if (pxkTruTon(p)) kho[p.pxk] = p.wh || null
   for (const l of ar.deliveryLines || []) {
-    if (!sau.has(l.pxk)) continue
-    out[l.sku] = (out[l.sku] || 0) + (Number(l.qty) || 0)
+    if (!(l.pxk in kho)) continue
+    const w = kho[l.pxk]
+    const ro = (w && !SELL_WH.has(w)) ? luu : ban
+    ro[l.sku] = (ro[l.sku] || 0) + (Number(l.qty) || 0)
   }
-  return out
+  return { ban, luu }
 })()
+
+/* Hàng ra khỏi KHO BÁN ĐƯỢC theo phiếu xuất — phần trừ vào tồn khả dụng */
+export const PXK_AFTER_BASE = pxkTheoKho.ban
+/* Hàng ra khỏi KHO LƯU TRỮ theo phiếu xuất — trừ vào cột `store` */
+export const PXK_STORE_AFTER = pxkTheoKho.luu
 
 export const SOLD_AFTER_BASE = (() => {
   const out = {}
@@ -448,8 +471,9 @@ export const SOLD_OFFLINE_AFTER = (() => {
 export const STORE_ONLY = (() => {
   let qty = 0, value = 0
   for (const [sku, t] of Object.entries(STOCK_RAW_BY_SKU)) {
-    qty += t.store
-    value += t.store * (SKU_MAP[sku]?.unitCost || 0)
+    const con = Math.max(0, t.store - Math.round(PXK_STORE_AFTER[sku] || 0))
+    qty += con
+    value += con * (SKU_MAP[sku]?.unitCost || 0)
   }
   return { qty, value }
 })()
@@ -517,15 +541,18 @@ export function resetPhantom() {
    bịa. Cột tổng mới là số hiện tại. */
 export const STOCK_BY_SKU = (() => {
   const out = {}
-  const skus = new Set([...Object.keys(STOCK_RAW_BY_SKU), ...Object.keys(SOLD_AFTER_BASE)])
+  const skus = new Set([...Object.keys(STOCK_RAW_BY_SKU), ...Object.keys(SOLD_AFTER_BASE), ...Object.keys(PXK_STORE_AFTER)])
   for (const sku of skus) {
     const t = STOCK_RAW_BY_SKU[sku] || { total: 0, store: 0, byWh: {} }
     const ban = Math.max(0, Math.round(SOLD_AFTER_BASE[sku] || 0))
+    const luu = Math.round(PXK_STORE_AFTER[sku] || 0)
     out[sku] = {
       total: Math.max(0, t.total - ban),
-      store: t.store,
+      store: Math.max(0, t.store - luu),
       byWh: { ...t.byWh },
       dauKy: t.total,
+      storeDauKy: t.store,
+      xuatKhoLuu: luu,
       banSauMoc: ban,
       banShopee: Math.round(SOLD_SHOPEE_AFTER[sku] || 0),
       banNgoaiSan: Math.round(SOLD_OFFLINE_AFTER[sku] || 0),
