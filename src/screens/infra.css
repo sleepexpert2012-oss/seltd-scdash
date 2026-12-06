@@ -259,3 +259,11 @@ button.lnk {
   .inf-page .m2-panel { break-inside: avoid-page; }
   .inf-row2 { grid-template-columns: 1fr !important; }
 }
+
+/* Danh sách SKU thay đổi khi nạp Master Data — kèm tên, mã trần không nhận ra hàng gì */
+.sku-diff { list-style: none; margin: 4px 0 0; padding: 0; }
+.sku-diff li { display: flex; flex-direction: column; gap: 1px; padding: 3px 0; border-bottom: 1px dashed var(--border-soft); }
+.sku-diff li:last-child { border-bottom: 0; }
+.sku-diff b { font-size: 11px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.sku-diff i { font-style: normal; font-size: 9.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sku-diff li.none { color: var(--ink-3); font-size: 10.5px; border-bottom: 0; }

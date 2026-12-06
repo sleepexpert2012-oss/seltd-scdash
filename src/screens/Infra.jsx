@@ -601,12 +601,25 @@ function SourcesTab({ d, imp, setImp, busy, fileRef, onPick }) {
             </div>
             <div className="lists">
               <div><span>SKU thêm mới ({imp.diff.added.length})</span>
-                <p>{imp.diff.added.slice(0, 24).join(', ') || '—'}{imp.diff.added.length > 24 ? '…' : ''}</p></div>
+                <ul className="sku-diff">
+                  {imp.diff.added.slice(0, 12).map(s => <li key={s.sku}><b>{s.name || '—'}</b><i>{s.sku}</i></li>)}
+                  {imp.diff.added.length === 0 && <li className="none">—</li>}
+                  {imp.diff.added.length > 12 && <li className="none">… còn {imp.diff.added.length - 12} SKU nữa</li>}
+                </ul></div>
               <div><span>SKU không còn ({imp.diff.removed.length})</span>
-                <p>{imp.diff.removed.slice(0, 24).join(', ') || '—'}{imp.diff.removed.length > 24 ? '…' : ''}</p></div>
+                <ul className="sku-diff">
+                  {imp.diff.removed.slice(0, 12).map(s => <li key={s.sku}><b>{s.name || '—'}</b><i>{s.sku}</i></li>)}
+                  {imp.diff.removed.length === 0 && <li className="none">—</li>}
+                  {imp.diff.removed.length > 12 && <li className="none">… còn {imp.diff.removed.length - 12} SKU nữa</li>}
+                </ul></div>
               <div><span>Đổi giá vốn ({imp.diff.costChanged.length})</span>
-                <p>{imp.diff.costChanged.slice(0, 10).map(c =>
-                  `${c.sku} ${num(c.from)}→${num(c.to)}`).join(' · ') || '—'}</p></div>
+                <ul className="sku-diff">
+                  {imp.diff.costChanged.slice(0, 10).map(c => (
+                    <li key={c.sku}><b>{c.name || '—'}</b><i>{c.sku} · {num(c.from)} → {num(c.to)}</i></li>
+                  ))}
+                  {imp.diff.costChanged.length === 0 && <li className="none">—</li>}
+                  {imp.diff.costChanged.length > 10 && <li className="none">… còn {imp.diff.costChanged.length - 10} SKU nữa</li>}
+                </ul></div>
             </div>
             {imp.diff.removed.length > 0 && (
               <p className="warn">

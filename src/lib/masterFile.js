@@ -193,13 +193,14 @@ export async function parseMasterFile(file) {
 export function diffMaster(cur, next) {
   const a = new Set(cur.skus.map(s => s.sku))
   const b = new Set(next.skus.map(s => s.sku))
-  const added = [...b].filter(x => !a.has(x))
-  const removed = [...a].filter(x => !b.has(x))
+  // Kèm tên sản phẩm: đọc mã trần không nhận ra được là hàng gì.
+  const added = next.skus.filter(s => !a.has(s.sku)).map(s => ({ sku: s.sku, name: s.name }))
+  const removed = cur.skus.filter(s => !b.has(s.sku)).map(s => ({ sku: s.sku, name: s.name }))
   const curBy = Object.fromEntries(cur.skus.map(s => [s.sku, s]))
   const costChanged = next.skus.filter(s => {
     const o = curBy[s.sku]
     return o && Math.abs((o.unitCost || 0) - (s.unitCost || 0)) > 0.5
-  }).map(s => ({ sku: s.sku, from: curBy[s.sku].unitCost, to: s.unitCost }))
+  }).map(s => ({ sku: s.sku, name: s.name, from: curBy[s.sku].unitCost, to: s.unitCost }))
   return {
     added, removed, costChanged,
     skus: [cur.skus.length, next.skus.length],

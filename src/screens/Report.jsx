@@ -6,11 +6,32 @@ import {
 } from '../lib/cloud'
 import { runInsights, NHOM } from '../lib/insights'
 import { chayKeHoachTuan } from './Cashflow'
-import { MONTHS } from '../lib/metrics'
+import { MONTHS, SKU_MAP } from '../lib/metrics'
 import { ymList, LAST_FULL_YM, LAST_DATA_YM } from '../lib/fin'
 import { xuatBang } from '../lib/xlsxBang'
 import './pnl.css'
 import './report.css'
+
+/* Nhãn bằng chứng: nếu nhãn là một mã SKU thì hiện tên sản phẩm lên trước,
+   mã SKU xuống dòng dưới — đọc mã trần không nhận ra được hàng gì.
+   Nhãn không phải SKU (vd "Doanh thu kỳ") giữ nguyên. */
+const tenSku = nhan => SKU_MAP[nhan]?.name || null
+
+function NhanBC({ nhan }) {
+  const ten = tenSku(nhan)
+  if (!ten) return <span>{nhan}</span>
+  return <span className="rp-sku"><b>{ten}</b><i>{nhan}</i></span>
+}
+
+/* Báo cáo lưu trước 12/2026 đóng băng bản cũ, trong đó quy tắc "5 SKU tạo ra
+   X% doanh thu" nhét sẵn tên vào cột giá trị. Giờ tên đã có dòng riêng nên cắt
+   phần đuôi đó đi, tránh hiện tên hai lần trên các báo cáo cũ. */
+function giaTri(b) {
+  const ten = tenSku(b.nhan)
+  if (!ten) return b.gia_tri
+  const duoi = ` · ${ten.slice(0, 34)}`
+  return b.gia_tri.endsWith(duoi) ? b.gia_tri.slice(0, -duoi.length) : b.gia_tri
+}
 
 /* ============================================================
    BÁO CÁO ĐIỀU HÀNH
@@ -161,7 +182,7 @@ export default function Report() {
         { kind: 'group', cells: ['CHỈ SỐ', '', `Doanh thu ${view.the.dt ?? ''} đ · ${view.the.lnNhan} ${view.the.ln ?? ''} đ · Quỹ cuối kỳ ${view.the.quy ?? '—'} đ`, '', '', ''] },
         ...shown.map(f => ({
           kind: f.muc_do === 'canh_bao' ? 'bad' : f.muc_do === 'tot' ? 'good' : undefined,
-          cells: [MUC[f.muc_do][0], NHOM[f.nhom], f.tieu_de, f.vay_thi_sao, f.hanh_dong, f.bang_chung.map(b => `${b.nhan}: ${b.gia_tri}`).join(' · ')],
+          cells: [MUC[f.muc_do][0], NHOM[f.nhom], f.tieu_de, f.vay_thi_sao, f.hanh_dong, f.bang_chung.map(b => `${tenSku(b.nhan) ? `${tenSku(b.nhan)} (${b.nhan})` : b.nhan}: ${giaTri(b)}`).join(' · ')],
         })),
         { kind: 'group', cells: ['NHẬN ĐỊNH', '', plain(ed.current?.innerHTML) || '(chưa viết)', '', '', ''] },
       ],
@@ -236,7 +257,7 @@ export default function Report() {
                     <input type="checkbox" checked={!hidden.has(f.id)} onChange={() => setHidden(h => { const n = new Set(h); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n })} /> in
                   </label>
                 </div>
-                {f.bang_chung.length > 0 && <ul>{f.bang_chung.map((b, i) => <li key={i}><span>{b.nhan}</span><b>{b.gia_tri}</b></li>)}</ul>}
+                {f.bang_chung.length > 0 && <ul>{f.bang_chung.map((b, i) => <li key={i}><NhanBC nhan={b.nhan} /><b>{giaTri(b)}</b></li>)}</ul>}
                 {f.vay_thi_sao && <p><em>Vậy thì sao:</em> {f.vay_thi_sao}</p>}
                 {f.hanh_dong && <p><em>Làm gì:</em> {f.hanh_dong} {f.man_nguon && <a href={`#/${f.man_nguon}`}>→ {LINK[f.man_nguon] || f.man_nguon}</a>}</p>}
               </div>
@@ -303,7 +324,7 @@ function PrintView({ view, shown, name, note, frozen }) {
       {shown.map(f => (
         <div key={f.id} className={`rp-f m-${f.muc_do}`}>
           <div className="top"><span className={`rp-tag ${MUC[f.muc_do][1]}`}>{MUC[f.muc_do][0]}</span><b>{f.tieu_de}</b></div>
-          {f.bang_chung.length > 0 && <ul>{f.bang_chung.map((b, i) => <li key={i}><span>{b.nhan}</span><b>{b.gia_tri}</b></li>)}</ul>}
+          {f.bang_chung.length > 0 && <ul>{f.bang_chung.map((b, i) => <li key={i}><NhanBC nhan={b.nhan} /><b>{giaTri(b)}</b></li>)}</ul>}
           {f.vay_thi_sao && <p><em>Vậy thì sao:</em> {f.vay_thi_sao}</p>}
           {f.hanh_dong && <p><em>Làm gì:</em> {f.hanh_dong}</p>}
         </div>

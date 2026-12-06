@@ -111,7 +111,7 @@ R.tap_trung_sku = (c, ctx) => {
   return {
     nhom: 'doanh_thu', muc_do: 'luu_y',
     tieu_de: `5 SKU tạo ra ${pc(t5 / tot)} doanh thu (${list.length} SKU có bán)`,
-    bang_chung: list.slice(0, 5).map(([s, v]) => ({ nhan: s, gia_tri: `${tr(v)} · ${(SKU_MAP[s]?.name || '').slice(0, 34)}` })),
+    bang_chung: list.slice(0, 5).map(([s, v]) => ({ nhan: s, gia_tri: tr(v) })),
     vay_thi_sao: 'Một SKU đứt hàng hoặc bị đối thủ hạ giá là doanh thu rơi mạnh.',
     hanh_dong: 'Ưu tiên tồn an toàn cho 5 SKU này; tìm SKU thứ 6–10 để kéo lên.',
     man_nguon: 'range',
