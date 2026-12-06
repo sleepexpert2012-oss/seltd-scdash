@@ -24,10 +24,20 @@ export function Money({ value, onChange, ph = '0' }) {
   )
 }
 
-/* Bộ chọn SKU có tìm kiếm — 143 SKU mà dùng <select> thì không tìm nổi. */
+/* Bộ chọn SKU có tìm kiếm — 143 SKU mà dùng <select> thì không tìm nổi.
+
+   LỖI ĐÃ SỬA 2026-12-06: trước đây chỉ nhận SKU khi người dùng BẤM CHUỘT vào
+   dòng gợi ý. Gõ đúng mã rồi nhấn Tab sang ô kế tiếp thì chữ vừa gõ bị xoá
+   sạch, ô trở lại rỗng, nút "Lưu phiếu" khoá cứng mà không báo gì — người dùng
+   tưởng nút hỏng. Nay:
+     · gõ trúng một SKU duy nhất rồi rời ô -> tự nhận
+     · đi bằng phím ↑ ↓, chọn bằng Enter, thoát bằng Esc
+     · gõ mà không khớp SKU nào -> GIỮ NGUYÊN chữ đã gõ và tô đỏ, không xoá âm thầm */
 export function SkuPick({ value, onChange }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
+  const [hi, setHi] = useState(0)
+  const [thua, setThua] = useState('')      // chữ đã gõ nhưng chưa khớp SKU nào
   const s = SKU_MAP[value]
   const hit = useMemo(() => {
     const k = q.trim().toLowerCase()
@@ -35,17 +45,55 @@ export function SkuPick({ value, onChange }) {
     return master.skus.filter(x =>
       x.sku.toLowerCase().includes(k) || (x.name || '').toLowerCase().includes(k)).slice(0, 30)
   }, [q])
+
+  const chon = x => { onChange(x.sku); setThua(''); setQ(''); setOpen(false) }
+
+  /* Rời ô: cố đoán ý người dùng thay vì vứt chữ họ vừa gõ.
+     Chỉ tự nhận khi KHÔNG THỂ nhầm — trúng y hệt mã, hoặc cả danh sách lọc
+     chỉ còn đúng một dòng. Mơ hồ thì để nguyên cho người dùng tự chọn. */
+  const roiO = () => {
+    setOpen(false)
+    const k = q.trim().toLowerCase()
+    if (!k) return
+    const ynhu = master.skus.find(x => x.sku.toLowerCase() === k)
+    const duyNhat = hit.length === 1 ? hit[0] : null
+    const x = ynhu || duyNhat
+    if (x) { onChange(x.sku); setThua(''); setQ('') } else setThua(q)
+  }
+
+  const phim = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi(h => Math.min(h + 1, hit.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(h - 1, 0)) }
+    else if (e.key === 'Enter' && open && hit[hi]) { e.preventDefault(); chon(hit[hi]) }
+    else if (e.key === 'Escape') { setOpen(false) }
+  }
+
+  /* thua = chữ người dùng gõ mà không ra SKU nào. Luôn phải nói ra, kể cả khi
+     dòng đã có sẵn SKU cũ — nếu lặng lẽ quay về SKU cũ thì người dùng tưởng
+     mình đã đổi thành công. Dòng chưa có SKU thì tô đỏ ô luôn vì sẽ không lưu được. */
   return (
     <div className="sl-sku">
-      <input className="sl-in" value={open ? q : (value ? `${value} — ${s?.name || ''}` : '')}
+      <input className={`sl-in${thua && !value ? ' sl-chua-chon' : ''}`}
+        value={open ? q : (value ? `${value} — ${s?.name || ''}` : thua)}
         placeholder="Gõ mã hoặc tên sản phẩm…"
-        onFocus={() => { setOpen(true); setQ('') }}
-        onBlur={() => setTimeout(() => setOpen(false), 160)}
-        onChange={e => setQ(e.target.value)} />
+        title={thua ? `“${thua}” không khớp SKU nào` : (s?.name || '')}
+        onFocus={() => { setOpen(true); setQ(value ? '' : thua); setHi(0) }}
+        onBlur={() => setTimeout(roiO, 160)}
+        onKeyDown={phim}
+        onChange={e => { setQ(e.target.value); setHi(0) }} />
+      {thua && !open && (
+        <i className={`sl-canh-bao${value ? ' giu' : ''}`}>
+          “{thua.length > 18 ? thua.slice(0, 18) + '…' : thua}” không khớp SKU nào —
+          {value ? ` vẫn giữ ${value}` : ' chọn trong danh sách'}
+        </i>
+      )}
       {open && (
         <div className="sl-drop">
-          {hit.map(x => (
-            <button key={x.sku} type="button" onMouseDown={() => { onChange(x.sku); setOpen(false) }}>
+          {hit.map((x, k) => (
+            <button key={x.sku} type="button" className={k === hi ? 'on' : ''}
+              ref={k === hi ? el => el?.scrollIntoView({ block: 'nearest' }) : null}
+              onMouseEnter={() => setHi(k)}
+              onMouseDown={() => chon(x)}>
               <b>{x.sku}</b><span>{x.name}</span>
             </button>
           ))}

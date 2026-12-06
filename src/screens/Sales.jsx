@@ -272,7 +272,13 @@ function DonTab({ db, olinesOf, custName, linesOf, form, setForm, busy, onSave, 
     }))
     const amtOf = l => Math.round((+l.qty || 0) * (+l.price || 0) * (1 - (+l.disc || 0) / 100))
     const tong = form.lines.reduce((a, l) => a + amtOf(l), 0)
-    const hopLe = form.code.trim() && form.cust && form.d && form.lines.some(l => l.sku)
+    const thieu = [
+      !form.code.trim() && 'mã đơn',
+      !form.cust && 'khách hàng',
+      !form.d && 'ngày đặt',
+      !form.lines.some(l => l.sku) && 'ít nhất một sản phẩm (phải chọn trong danh sách gợi ý)',
+    ].filter(Boolean)
+    const hopLe = thieu.length === 0
     return (
       <section className="m2-panel">
         <div className="m2-head">
@@ -289,6 +295,9 @@ function DonTab({ db, olinesOf, custName, linesOf, form, setForm, busy, onSave, 
               )}>{busy ? 'Đang lưu…' : 'Lưu đơn'}</button>
           </div>
         </div>
+        {thieu.length > 0 && (
+          <p className="sl-thieu">Chưa lưu được vì còn thiếu: <b>{thieu.join(' · ')}</b></p>
+        )}
         <div className="sl-form">
           <label>Mã đơn hàng
             <input className="sl-in" value={form.code} placeholder="DH004-KNTH"

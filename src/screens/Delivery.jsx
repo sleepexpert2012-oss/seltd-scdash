@@ -194,7 +194,15 @@ function PxkForm({ db, form, setForm, busy, onSave }) {
   const tong = form.lines.reduce((a, l) => a + (l.amount || 0), 0)
   const sl = form.lines.reduce((a, l) => a + (+l.qty || 0), 0)
   const vat = Math.round(tong * (db.customers.find(c => c.code === form.cust)?.vat_rate ?? 0.08))
-  const hopLe = form.pxk.trim() && form.cust && form.d && form.lines.some(l => l.sku)
+  /* Nút Lưu bị khoá mà không nói vì sao thì người dùng tưởng nút hỏng.
+     Liệt kê thẳng cái gì còn thiếu. */
+  const thieu = [
+    !form.pxk.trim() && 'số phiếu xuất',
+    !form.cust && 'khách hàng',
+    !form.d && 'ngày giao',
+    !form.lines.some(l => l.sku) && 'ít nhất một sản phẩm (phải chọn trong danh sách gợi ý)',
+  ].filter(Boolean)
+  const hopLe = thieu.length === 0
 
   return (
     <section className="m2-panel">
@@ -213,6 +221,9 @@ function PxkForm({ db, form, setForm, busy, onSave }) {
             })))}>{busy ? 'Đang lưu…' : 'Lưu phiếu'}</button>
         </div>
       </div>
+      {thieu.length > 0 && (
+        <p className="sl-thieu">Chưa lưu được vì còn thiếu: <b>{thieu.join(' · ')}</b></p>
+      )}
 
       <div className="sl-form">
         <label>Số phiếu xuất
